@@ -107,6 +107,29 @@ RUN useradd --create-home --shell /usr/sbin/nologin vibe \
     && useradd --system --no-create-home --shell /usr/sbin/nologin --uid 10001 vibe-sandbox \
     && mkdir -p agent/runs agent/sessions agent/uploads agent/.swarm/runs /home/vibe/.vibe-trading \
     && chown -R vibe:vibe /app /home/vibe/.vibe-trading
+
+# ============================================================================
+# pve-selfhost fork additions — the only fork change to this file.
+# They run as root, before `USER vibe`, because docker-compose.yml mounts the
+# rootfs read-only: nothing can be pip-installed or `uvx`-fetched at runtime.
+# ============================================================================
+# Native Anthropic provider: the optional `anthropic` extra from pyproject.toml,
+# which the hash-locked image does not carry. Constrained to what the locks
+# installed, so pip can only add packages (langchain-anthropic + the anthropic
+# SDK) and fails the build instead of moving a locked one.
+RUN pip freeze --exclude-editable > /tmp/locked.txt \
+    && pip install --no-cache-dir -c /tmp/locked.txt "langchain-anthropic>=1.3.0,<2" \
+    && rm /tmp/locked.txt
+# FinMind MCP server (Taiwan market data) in its own venv: finmind-mcp needs
+# mcp>=2 while the app's fastmcp client needs mcp<2, so sharing /opt/venv breaks
+# one or the other. agent.json.example points at this path.
+# ponytail: floats to the newest release on every rebuild; pin ==x.y.z here if
+# one misbehaves.
+RUN python3 -m venv /opt/finmind-venv \
+    && /opt/finmind-venv/bin/pip install --no-cache-dir "finmind-mcp>=0.1.5"
+# Fail the build, not the first chat, if either install is broken.
+RUN python -c "import langchain_anthropic; from fastmcp.client import Client" \
+    && /opt/finmind-venv/bin/python -c "import finmind_mcp.server"
 USER vibe
 
 # Default port
