@@ -34,7 +34,12 @@ git switch -c pve-selfhost origin/pve-selfhost
 
 cp docker-compose.override.example.yml docker-compose.override.yml
 docker compose config | grep -E 'host_ip|published'   # 只能有一組：0.0.0.0 / 8899
-docker compose up -d --build
+# 埠設定不對就不啟動：否則舊容器會被換成起不來（重複發布）或只綁 127.0.0.1 的新容器
+if [ "$(docker compose config | grep -cE 'host_ip: 0\.0\.0\.0|published:')" = 2 ]; then
+  scripts/pve-update.sh        # 併入最新 upstream → 重建 → 重啟；之後的日常更新也是它
+else
+  echo '埠設定不對：確認 docker-compose.override.yml 存在，且 Docker Compose >= 2.24.4' >&2
+fi
 ln -sf "$PWD/scripts/pve-update.sh" ~/update_vibe_trading.sh   # 取代舊的 sed 腳本
 ```
 
@@ -45,7 +50,6 @@ ln -sf "$PWD/scripts/pve-update.sh" ~/update_vibe_trading.sh   # 取代舊的 se
 ```bash
 VOL=/var/lib/docker/volumes/vibe-trading_vibe-home/_data
 [ -e "$VOL/agent.json" ] || install -o 1000 -g 1000 -m 600 agent.json.example "$VOL/agent.json"
-install -d -o 1000 -g 1000 "$VOL/cache/finmind"
 nano "$VOL/agent.json"                       # 填入 FINMIND_TOKEN
 chown 1000:1000 "$VOL/agent.json"
 docker compose restart vibe-trading          # agent.json 不支援熱重載
@@ -55,7 +59,7 @@ docker compose restart vibe-trading          # agent.json 不支援熱重載
 
 ## 規則
 
-**檔案擁有者**：容器以 `vibe`（UID/GID `1000`）執行。在 Host 用 `root` 建立或改過 `vibe-home/_data/` 內的任何檔案（`sed -i`、`cat >` 都會換掉擁有者），事後一律 `chown 1000:1000 <檔案>`，否則容器內 `PermissionError`。
+**檔案擁有者**：容器以 `vibe`（UID/GID `1000`）執行。在 Host 用 `root` 建立或改過 `vibe-home/_data/` 內的任何檔案（新建的檔案屬於 `root`，`sed -i` 則會把既有檔案換成 `root` 擁有的新檔），事後一律 `chown 1000:1000 <檔案>`，否則容器內 `PermissionError`。
 
 **改了什麼、要做什麼**：
 
@@ -129,6 +133,7 @@ docker compose exec -T vibe-trading python - < scripts/pve-check-data-keys.py
 ```
 
 - FinMind 工具回傳「401 Unauthorized（Token 無效）」：`agent.json` 的 `FINMIND_TOKEN` 有誤，改完 `chown` 並重啟。
+- FinMind 下載工具或回測快取出現 `PermissionError`：`cache/` 被 `root` 建立過。下載目錄不必手動建（`finmind-mcp` 會自己建）；整日資料寫在 `cache/finmind/`，財報檔寫在**上一層**的 `cache/financial_report_file/`，Vibe-Trading 自己的快取也在 `cache/` 下，所以整個目錄都要屬於 `1000`：`chown -R 1000:1000 "$VOL/cache"`。
 - 金鑰檢查中 `Finnhub key validity` 為 OK 但 `stock/candle` 為 FAIL 403：金鑰有效，只是該方案沒有日 K 端點，Vibe-Trading 的 `finnhub` 行情來源無法使用，其餘來源不受影響。
 - FMP 已使用 `/stable/` 端點（`agent/backtest/loaders/fmp_loader.py`），不需要調整。Finnhub / Tiingo / FMP 在 Vibe-Trading 內只作為美股日 K 的備援來源，FRED 供 `get_macro_series` 使用。
 - `/brokers` 一整排 `alive: false` 是沒綁實盤券商時的正常狀態。
