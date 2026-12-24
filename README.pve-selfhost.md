@@ -24,6 +24,7 @@
 
 ```bash
 cd ~/Vibe-Trading
+git status --short                                # 預期只有 docker-compose.yml、Dockerfile 兩個 M
 git diff > ~/vibe-trading-hotpatch.diff            # 保險：備份舊的熱修補
 git checkout -- docker-compose.yml Dockerfile     # 工作目錄回到乾淨
 git remote rename origin upstream                 # 官方 repo 改名為 upstream
@@ -39,11 +40,11 @@ ln -sf "$PWD/scripts/pve-update.sh" ~/update_vibe_trading.sh   # 取代舊的 se
 
 **全新部署**：`git clone -b pve-selfhost <你的 fork>`、`git remote add upstream https://github.com/HKUDS/Vibe-Trading.git`、`cp agent/.env.example agent/.env` 填好金鑰（**一定要設 `API_AUTH_KEY`**），再從上面的 `cp docker-compose.override...` 往下做。
 
-**FinMind MCP**（volume 在第一次 `up` 之後才存在）：
+**FinMind MCP**（volume 在第一次 `up` 之後才存在；已經有 `agent.json` 的機器不會被覆蓋，可整段略過）：
 
 ```bash
 VOL=/var/lib/docker/volumes/vibe-trading_vibe-home/_data
-install -o 1000 -g 1000 -m 600 agent.json.example "$VOL/agent.json"
+[ -e "$VOL/agent.json" ] || install -o 1000 -g 1000 -m 600 agent.json.example "$VOL/agent.json"
 install -d -o 1000 -g 1000 "$VOL/cache/finmind"
 nano "$VOL/agent.json"                       # 填入 FINMIND_TOKEN
 chown 1000:1000 "$VOL/agent.json"
