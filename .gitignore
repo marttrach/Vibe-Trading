@@ -16,6 +16,7 @@ results/
 
 .env
 agent/.env
+/docker-compose.override.yml
 
 .claude/*
 !.claude/hooks.json

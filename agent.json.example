@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "finmind": {
+      "command": "/opt/finmind-venv/bin/finmind-mcp",
+      "args": [],
+      "toolTimeout": 60,
+      "initTimeout": 60,
+      "enabledTools": ["*"],
+      "readonlyTools": ["*"],
+      "env": {
+        "FINMIND_TOKEN": "REPLACE_WITH_YOUR_FINMIND_TOKEN",
+        "FINMIND_DOWNLOAD_DIR": "/home/vibe/.vibe-trading/cache/finmind"
+      }
+    }
+  }
+}

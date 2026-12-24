@@ -1,0 +1,20 @@
+# LAN exposure for a self-hosted VM (pve-selfhost fork). Upstream's
+# docker-compose.yml stays untouched; Compose loads the copy automatically:
+#
+#   cp docker-compose.override.example.yml docker-compose.override.yml   # git-ignored
+#   docker compose config | grep -E 'host_ip|published'   # exactly one pair: 0.0.0.0 / 8899
+#
+# See README.pve-selfhost.md.
+services:
+  vibe-trading:
+    # `!override` REPLACES upstream's list (Docker Compose >= 2.24.4). Without
+    # the tag Compose appends, publishes 8899 on 127.0.0.1 AND 0.0.0.0, and the
+    # container fails to start with "port is already allocated".
+    ports: !override
+      - "0.0.0.0:8899:8899"
+    environment:
+      # Fail closed once the port is on the LAN: upstream sets this to 1 so the
+      # Docker gateway counts as localhost, which is only safe behind the
+      # 127.0.0.1 bind. With 0, a missing API_AUTH_KEY means 403 for everyone
+      # instead of open access. API_AUTH_KEY must be set in agent/.env.
+      - VIBE_TRADING_TRUST_DOCKER_LOOPBACK=0
