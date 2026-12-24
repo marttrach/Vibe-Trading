@@ -124,12 +124,21 @@ docker compose port vibe-trading 8899
 # FinMind MCP 握手：應回一行含 "serverInfo":{"name":"finmind"...} 的 JSON
 docker compose exec -T vibe-trading sh -c 'printf "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1.0\"}}}\n" | timeout 5 /opt/finmind-venv/bin/finmind-mcp'
 
-# FinMind 端對端：Web UI 開新對話問「用 FinMind 查 2330 近五日三大法人買賣超」，
+# FinMind 端對端：Web UI 開新對話問「用 FinMind 查 2330 近五日三大法人買賣超、融資融券餘額與最近一期月營收」，
 # 再數最新對話裡的 mcp_finmind_* 工具呼叫（> 0 才算真的走 FinMind）
 grep -c 'mcp_finmind_' "$(ls -t $VOL/sessions/*/thread.jsonl | head -n 1)"
 
-# FRED / Finnhub / Tiingo / FMP：用容器內的金鑰直連程式實際呼叫的端點
+# FRED / Finnhub / Tiingo / FMP 第一步：用容器內的金鑰直連程式實際呼叫的端點
 docker compose exec -T vibe-trading python - < scripts/pve-check-data-keys.py
+
+# 第二步：確認 App 真的用到這些金鑰，而不是悄悄降級到免費來源。Web UI 開新對話貼上：
+#   用 get_market_data 取 AAPL.US 最近 5 個交易日的日 K，分三次呼叫，source 依序指定 tiingo、fmp、finnhub，
+#   不要改用其他來源；再用 get_macro_series 取 DGS10 最近 5 筆。
+# 再稽核最新對話。requested_source 為 tiingo / fmp / finnhub 的各要有一列，且 source 與它相同、fallback_used 為 false
+# （金鑰沒生效時 tiingo / finnhub 會變成 source yahoo、fallback_used true；fmp 不降級，會直接沒有那一列）：
+T="$(ls -t $VOL/sessions/*/thread.jsonl | head -n 1)"
+grep -oE 'source[^a-z]+[a-z0-9_]+[^a-z]+requested_source[^a-z]+[a-z0-9_]+[^}]*fallback_used[^a-z]+[a-z]+' "$T" | sort | uniq -c
+grep -cE 'source[^a-z]+fred[^a-z]+data[^a-z]+series_id' "$T"    # FRED：> 0 才算成功
 ```
 
 - FinMind 工具回傳「401 Unauthorized（Token 無效）」：`agent.json` 的 `FINMIND_TOKEN` 有誤，改完 `chown` 並重啟。
