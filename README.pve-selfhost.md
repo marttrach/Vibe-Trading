@@ -8,6 +8,8 @@
 | 檔案 | 用途 |
 | :--- | :--- |
 | `Dockerfile`（`USER vibe` 前的一個區塊） | 裝 `langchain-anthropic`（受 lock 版本約束）、獨立的 `/opt/finmind-venv`（`finmind-mcp`），並在 build 階段驗證兩者可 import |
+| `requirements-finmind-lock.txt` | `/opt/finmind-venv` 的雜湊鎖定清單；升級 `finmind-mcp` 的指令在檔頭 |
+| `.github/workflows/pve-selfhost-build.yml` | push 到 `pve-selfhost` 時在 GitHub Actions 建置映像並測 FinMind 握手（fork 要先到 Actions 分頁啟用） |
 | `docker-compose.override.example.yml` | 把 8899 開到區網，不必改官方 `docker-compose.yml` |
 | `agent.json.example` | FinMind MCP client 設定範本 |
 | `scripts/pve-update.sh` | 更新腳本：合併 upstream → 重建 → 重啟 |
@@ -84,7 +86,10 @@ docker compose restart vibe-trading          # agent.json 不支援熱重載
 ## 安全
 
 - 8899 開到區網後，`API_AUTH_KEY` 是唯一的門。override 範例同時把 `VIBE_TRADING_TRUST_DOCKER_LOOPBACK` 關掉，萬一金鑰沒設，結果是全部 403 而不是免驗證。
-- MCP server 子行程會繼承容器的**全部**環境變數（包含 `ANTHROPIC_API_KEY` 等），只掛你信任的 MCP server。
+- `API_AUTH_KEY` 用亂數產生：`openssl rand -hex 32`。
+- 8899 是明文 HTTP，金鑰在區網上可被側錄。只在信任的區網使用；要從外面連就走 VPN（WireGuard / Tailscale）或前面架 TLS 反向代理，不要直接做 port forwarding。
+- Docker 發布的埠會繞過 VM 內的 `ufw`／`iptables INPUT` 規則。要限制誰能連，用 PVE 防火牆（VM 網卡層級）只放行自己的裝置，或把 override 的 `0.0.0.0` 改成 VM 的區網 IP。
+- MCP server 子行程會繼承容器的**全部**環境變數（包含 `ANTHROPIC_API_KEY` 等），只掛你信任的 MCP server。所以 `finmind-mcp` 與它的相依套件用 `requirements-finmind-lock.txt` 鎖定版本與雜湊，重建時不會自動換成新版。
 - 不可進 Git：`agent/.env`、`docker-compose.override.yml`、含真實 token 的 `agent.json`、Docker volume 內的任何檔案。前三者已被 `.gitignore` 擋下；push 前仍先看 `git status`。
 
 ## 更新

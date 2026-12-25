@@ -1,0 +1,30 @@
+name: pve-selfhost image build
+
+# Fork-only: builds the image the VM would build, so a broken Dockerfile fork
+# block or a bad merge from upstream shows up here instead of on the VM.
+# Nothing is pushed and no secrets are used.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pve-selfhost]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t vibe-trading:ci .
+      # The FinMind MCP server must answer a handshake as the runtime user on a
+      # read-only rootfs, exactly as docker-compose.yml runs it.
+      - run: |
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            | docker run --rm -i --read-only --tmpfs /tmp --cap-drop ALL \
+                --entrypoint sh vibe-trading:ci -c 'timeout 10 /opt/finmind-venv/bin/finmind-mcp; true' \
+            | grep -F '"name":"finmind"'

@@ -123,10 +123,14 @@ RUN pip freeze --exclude-editable > /tmp/locked.txt \
 # FinMind MCP server (Taiwan market data) in its own venv: finmind-mcp needs
 # mcp>=2 while the app's fastmcp client needs mcp<2, so sharing /opt/venv breaks
 # one or the other. agent.json.example points at this path.
-# ponytail: floats to the newest release on every rebuild; pin ==x.y.z here if
-# one misbehaves.
+# Hash-locked like the app itself: this process inherits the container's whole
+# environment (LLM and API keys), so a rebuild must not pick up new releases
+# unreviewed. Wheels only, so no dependency's build script runs either.
+COPY requirements-finmind-lock.txt /tmp/requirements-finmind-lock.txt
 RUN python3 -m venv /opt/finmind-venv \
-    && /opt/finmind-venv/bin/pip install --no-cache-dir "finmind-mcp>=0.1.5"
+    && /opt/finmind-venv/bin/pip install --no-cache-dir --require-hashes --only-binary :all: \
+       -r /tmp/requirements-finmind-lock.txt \
+    && rm /tmp/requirements-finmind-lock.txt
 # Fail the build, not the first chat, if either install is broken.
 RUN python -c "import langchain_anthropic; from fastmcp.client import Client" \
     && /opt/finmind-venv/bin/python -c "import finmind_mcp.server"
