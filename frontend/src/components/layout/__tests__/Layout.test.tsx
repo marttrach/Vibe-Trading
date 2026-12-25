@@ -197,7 +197,7 @@ describe("Layout accessibility", () => {
     renderLayout();
 
     const picker = screen.getByRole("combobox", { name: "Language" });
-    expect(within(picker).getAllByRole("option")).toHaveLength(11);
+    expect(within(picker).getAllByRole("option")).toHaveLength(12);
     expect(picker).toHaveValue("en");
   });
 

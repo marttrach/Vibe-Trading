@@ -15,6 +15,8 @@
 | `scripts/pve-update.sh` | 更新腳本：合併 upstream → 重建 → 重啟 |
 | `scripts/pve-check-data-keys.py` | 在容器內直連 FRED / Finnhub / Tiingo / FMP 驗證金鑰 |
 | `.gitignore`（一行） | 忽略 `docker-compose.override.yml` |
+| `frontend/src/i18n/locales/zh-TW.json`、`scripts/pve-make-zh-tw.py` | Web UI 的繁體中文（語言選單的「繁體中文」）。由 `zh-CN.json` 以 OpenCC 加台灣用語表轉出；upstream 新增字串後重跑腳本（指令在檔頭），沒重跑的字串先顯示英文 |
+| `frontend/src/i18n/index.ts`、`agent/src/notifications/{policy,templates}.py`（各一兩行） | 註冊 `zh-TW` 語系與通知文字 |
 
 `fastmcp` 不需要另外裝：官方 lock 檔已含 `fastmcp`（client + server）。`finmind-mcp` 需要 `mcp>=2`、`fastmcp` 需要 `mcp<2`，兩者不能共用 `/opt/venv`，所以 FinMind 一定要留在獨立 venv。
 
