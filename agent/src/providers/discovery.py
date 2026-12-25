@@ -225,7 +225,16 @@ async def _list_provider_models(
         base_url = f"{base_url.rstrip('/')}/v1"
 
     headers = {"Accept": "application/json"}
-    if api_key:
+    models_url = _model_list_url(base_url)
+    if provider.backend == "anthropic":
+        # pve-selfhost fork: the Messages API lists models at /v1/models and
+        # authenticates with x-api-key, not the OpenAI-style /models + Bearer
+        # (which 404s, leaving the picker on the static default).
+        models_url = f"{base_url.rstrip('/').removesuffix('/v1')}/v1/models?limit=1000"
+        headers["anthropic-version"] = "2023-06-01"
+        if api_key:
+            headers["x-api-key"] = api_key
+    elif api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     # Match chat’s direct transport and retain custom certificate authorities.
     client_options: dict[str, Any] = {}
@@ -233,7 +242,7 @@ async def _list_provider_models(
         client_options["transport"] = httpx.AsyncHTTPTransport(proxy=None, trust_env=True)
     try:
         async with httpx.AsyncClient(timeout=12.0, follow_redirects=False, **client_options) as client:
-            response = await client.get(_model_list_url(base_url), headers=headers)
+            response = await client.get(models_url, headers=headers)
             response.raise_for_status()
             models = _extract_model_ids(response.json())
     except (httpx.HTTPError, ValueError):
