@@ -81,7 +81,7 @@ docker compose restart vibe-trading          # agent.json 不支援熱重載
 - `vibe-home/_data/.env` 是 Web UI 的存檔：儲存當下立刻套用到執行中的行程；重啟後只補上環境變數裡**沒有**的鍵。第一次從 Web UI 儲存時，還會把當時 `agent/.env` 的內容整份複製進去。
 - 所以：同一個鍵只放一邊。模型不如預期時兩個檔都看，並確認上次改 `agent/.env` 後是 `--force-recreate` 而不是 `restart`；舊對話會沿用自己的模型，測試請開新對話。
 
-**Claude 5.x 模型**：`LANGCHAIN_TEMPERATURE` 設 `1`（或設定 `LANGCHAIN_REASONING_EFFORT`），否則會報 `temperature is not supported for <model> at non-default values`。
+**Claude 5.x 模型**：`LANGCHAIN_TEMPERATURE` 要是 `1`（fork 已把預設值改成 `1`；`agent/.env` 或 Web UI 若另外寫了別的值仍以寫的為準），或設定 `LANGCHAIN_REASONING_EFFORT`，否則會報 `temperature is not supported for <model> at non-default values`。
 
 **容器是唯讀的**（`read_only: true`，`~/.cache` 是 tmpfs）：執行期不能 `pip install` / `uvx`，要裝的東西一律加進 `Dockerfile` 的 fork 區塊再 `--build`。
 

@@ -122,7 +122,7 @@ class UpdateLLMSettingsRequest(BaseModel):
     base_url: Optional[str] = None
     api_key: Optional[str] = None
     clear_api_key: bool = False
-    temperature: float = 0.0
+    temperature: float = 1.0
     timeout_seconds: int = Field(120, ge=1, le=3600)
     max_retries: int = Field(2, ge=0, le=20)
     reasoning_effort: Optional[str] = None
@@ -317,7 +317,7 @@ def _build_llm_settings_response(
         api_key_configured=api_key_configured,
         api_key_hint=api_key_hint,
         api_key_required=provider.api_key_required,
-        temperature=host._coerce_float(env_values.get("LANGCHAIN_TEMPERATURE", "0.0"), 0.0),
+        temperature=host._coerce_float(env_values.get("LANGCHAIN_TEMPERATURE", "1.0"), 1.0),
         timeout_seconds=host._coerce_int(env_values.get("TIMEOUT_SECONDS", "120"), 120),
         max_retries=host._coerce_int(env_values.get("MAX_RETRIES", "2"), 2),
         reasoning_effort=env_values.get("LANGCHAIN_REASONING_EFFORT", "").strip().lower(),

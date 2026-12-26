@@ -166,7 +166,7 @@ class LLMConfig(_EnvBase):
 
     langchain_provider: str = Field(alias="LANGCHAIN_PROVIDER", default="openai")
     langchain_model_name: str = Field(alias="LANGCHAIN_MODEL_NAME", default="")
-    langchain_temperature: float = Field(alias="LANGCHAIN_TEMPERATURE", default=0.0)
+    langchain_temperature: float = Field(alias="LANGCHAIN_TEMPERATURE", default=1.0)  # pve-selfhost: Claude 5.x rejects other values
     # The native Anthropic credential. Read through bare ``os.getenv`` in
     # ``llm.py``, which left it out of this schema — so ``provider doctor`` and
     # preflight could not tell a missing key from a working one and the failure
